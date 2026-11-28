@@ -10,9 +10,60 @@
 | F1 | 一覧 | 登録した本を新しい順に表示する |
 | F2 | 登録 | ISBN を入力すると、**サーバー側**で Google Books API から書誌情報を取得し、DB に保存する |
 | F3 | 削除 | 一覧の各行にある削除ボタンで、その本を消す |
-| F4 | ヘルスチェック | ロードバランサが死活監視に使う `GET /api/health` を用意する |
+| F4 | 詳細取得 | API のみ（画面は作らない） |
+| F5 | ヘルスチェック | ロードバランサが死活監視に使う `GET /api/health` を用意する |
 
 これ以外の機能（編集、検索、詳細画面、ページング、認証）は作らない。
+
+F1〜F4 は REST API として提供し、画面はこの API を呼んで表示・登録・削除する。API の仕様は IaaS / PaaS / CaaS / FaaS の全構成で共通。
+
+## API
+
+ベースパス: `/api/v1`
+
+| メソッド | パス | 内容 | 成功時 |
+|---|---|---|---|
+| `POST` | `/api/v1/books` | 登録（F2） | `201` 登録した本 |
+| `GET` | `/api/v1/books` | 一覧（F1）。新しい順 | `200` 本の配列 |
+| `GET` | `/api/v1/books/{id}` | 詳細取得（F4） | `200` 本 |
+| `DELETE` | `/api/v1/books/{id}` | 削除（F3） | `204` 本文なし |
+| `GET` | `/api/health` | ヘルスチェック（F5）。バージョンを付けない | `200` |
+
+### 本の JSON
+
+```json
+{
+  "id": 1,
+  "isbn": "9784873115658",
+  "title": "リーダブルコード",
+  "authors": ["Dustin Boswell", "Trevor Foucher"],
+  "publishedDate": "2012-06",
+  "createdAt": "2026-11-29T12:34:56Z"
+}
+```
+
+- `authors` は配列で返す（DB ではカンマ区切りの文字列で持つ）
+- `authors` と `publishedDate` は取得できなければ `null`
+
+### 登録のリクエスト
+
+```json
+{ "isbn": "978-4-87311-565-8" }
+```
+
+### エラー
+
+```json
+{ "error": { "code": "DUPLICATE_ISBN", "message": "この ISBN はすでに登録されています" } }
+```
+
+| ステータス | `code` | 場面 |
+|---|---|---|
+| `400` | `INVALID_ISBN` | ISBN の形式が正しくない |
+| `404` | `BOOK_NOT_FOUND` | 指定した `id` の本がない（詳細・削除） |
+| `404` | `ISBN_NOT_FOUND` | Google Books API に該当する本がない（登録） |
+| `409` | `DUPLICATE_ISBN` | 同じ ISBN がすでに登録されている（登録） |
+| `502` | `EXTERNAL_API_ERROR` | Google Books API に届かない、タイムアウト、エラー応答（登録） |
 
 ### F2 登録の詳細
 
@@ -26,7 +77,7 @@
    - 該当する本がない（0件）
    - API に届かない、タイムアウトした、エラーが返った
 
-### F4 ヘルスチェックの詳細
+### F5 ヘルスチェックの詳細
 
 - アプリのプロセスが応答できれば `200` を返す
 - DB や外部 API には接続しない
@@ -64,5 +115,6 @@
 
 ## 実装上の約束
 
-- Google Books API は必ずサーバー側（Route Handler か Server Action）から呼ぶ。ブラウザから呼ぶと、通信が EC2 も NAT も通らなくなる
+- API は Next.js の Route Handler で実装する（Server Actions は使わない。外から REST API として呼べないため）
+- Google Books API は必ずサーバー側（`POST /api/v1/books` の処理の中）から呼ぶ。ブラウザから呼ぶと、通信が EC2 も NAT も通らなくなる
 - アプリは `3000` 番ポートで待ち受ける
