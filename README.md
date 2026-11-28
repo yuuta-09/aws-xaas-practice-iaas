@@ -37,9 +37,9 @@ Browser
 | コンポーネント | 役割 |
 |---|---|
 | ALB | ブラウザからの入口。プライベートサブネットの EC2 へ転送する |
-| Auto Scaling Group | EC2 を常に1台に保つ。台数を増やすためではなく、EC2 が壊れたときに自動で作り直すために使う |
+| Auto Scaling Group | EC2 を常に1台に保つ。 |
 | NAT Gateway | プライベートサブネットからインターネットへ出るための出口 |
-| RDS | データの保存先。最初は EC2 上の PostgreSQL コンテナで動かし、あとから RDS に移す |
+| RDS | データの保存先。 |
 | Session Manager | EC2 への接続手段。SSH キーや踏み台を使わない |
 
 ## 技術スタック
@@ -47,7 +47,7 @@ Browser
 | 分類 | 採用 |
 |---|---|
 | アプリ | Next.js |
-| DB | PostgreSQL（Docker → Amazon RDS） |
+| DB | PostgreSQL |
 | 実行環境 | Docker（ローカル開発・EC2 とも） |
 | IaC | AWS CDK |
 | OS | Amazon Linux 2023 |
