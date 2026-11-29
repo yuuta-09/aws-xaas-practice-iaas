@@ -62,6 +62,7 @@ Browser
 
 ```
 .
+├── apps/                        # Web アプリ（Next.js）
 ├── docs/
 │   ├── app/
 │   │   └── requirements.md      # Web アプリの要件（機能・画面・環境変数）
@@ -74,6 +75,7 @@ Browser
 │           ├── aws-architecture.drawio      # 構成図（draw.io）
 │           └── aws-architecture.drawio.png  # 構成図（画像）
 ├── infra/                       # AWS CDK のコード
+├── compose.yaml                 # ローカル開発用の PostgreSQL
 └── README.md
 ```
 

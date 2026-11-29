@@ -15,7 +15,7 @@
 
 これ以外の機能（編集、検索、詳細画面、ページング、認証）は作らない。
 
-F1〜F4 は REST API として提供し、画面はこの API を呼んで表示・登録・削除する。API の仕様は IaaS / PaaS / CaaS / FaaS の全構成で共通。
+F1〜F4 は REST API として提供し、画面はこの API を呼んで登録・削除する（一覧の初期表示は、サーバー側で同じ処理を直接呼んで描画する）。API の仕様は IaaS / PaaS / CaaS / FaaS の全構成で共通。
 
 ## API
 
@@ -63,23 +63,26 @@ F1〜F4 は REST API として提供し、画面はこの API を呼んで表示
 | `404` | `BOOK_NOT_FOUND` | 指定した `id` の本がない（詳細・削除） |
 | `404` | `ISBN_NOT_FOUND` | Google Books API に該当する本がない（登録） |
 | `409` | `DUPLICATE_ISBN` | 同じ ISBN がすでに登録されている（登録） |
-| `502` | `EXTERNAL_API_ERROR` | Google Books API に届かない、タイムアウト、エラー応答（登録） |
+| `502` | `EXTERNAL_API_ERROR` | Google Books API に届かない、タイムアウト（5秒）、エラー応答（登録） |
+| `500` | `INTERNAL_ERROR` | 上記以外（DB に接続できないなど） |
+
+`{id}` が正の整数でないときも `BOOK_NOT_FOUND` を返す。
 
 ### F2 登録の詳細
 
 1. ISBN を受け取る。ハイフンと空白を取り除き、13桁の数字か、10桁（最後の1文字だけ `X` も可）でなければエラーにする
-2. 同じ ISBN がすでに登録されていればエラーにする
-3. サーバーから Google Books API を呼ぶ
+2. サーバーから Google Books API を呼ぶ
    - `GET https://www.googleapis.com/books/v1/volumes?q=isbn:{ISBN}`
    - API キーは任意。環境変数 `GOOGLE_BOOKS_API_KEY` があれば `key` パラメータに付ける
-4. 結果の1件目からタイトル・著者・出版日を取り出して保存する
+3. 結果の1件目からタイトル・著者・出版日を取り出して保存する
+4. 保存時に同じ ISBN がすでに登録されていれば（`isbn` の UNIQUE 制約違反）、エラーにする。事前の存在確認はしない
 5. 次の場合は**保存せずに**エラーを画面に表示する
    - 該当する本がない（0件）
    - API に届かない、タイムアウトした、エラーが返った
 
 ### F5 ヘルスチェックの詳細
 
-- アプリのプロセスが応答できれば `200` を返す
+- アプリのプロセスが応答できれば `200` と `{"status":"ok"}` を返す
 - DB や外部 API には接続しない
 
 ## 画面
@@ -118,3 +121,4 @@ F1〜F4 は REST API として提供し、画面はこの API を呼んで表示
 - API は Next.js の Route Handler で実装する（Server Actions は使わない。外から REST API として呼べないため）
 - Google Books API は必ずサーバー側（`POST /api/v1/books` の処理の中）から呼ぶ。ブラウザから呼ぶと、通信が EC2 も NAT も通らなくなる
 - アプリは `3000` 番ポートで待ち受ける
+- `books` テーブルは、アプリが最初に DB へ接続したときに作る（`CREATE TABLE IF NOT EXISTS`）。複数台で同時に起動しても衝突しないよう、advisory lock をかける
